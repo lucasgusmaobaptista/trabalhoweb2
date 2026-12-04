@@ -16,14 +16,23 @@ repositories {
 }
 
 dependencies {
+    // ORM e Persistência (empacotados dentro do WEB-INF/lib do WAR)
     implementation 'org.hibernate.orm:hibernate-core:6.6.1.Final'
     implementation 'jakarta.persistence:jakarta.persistence-api:3.1.0'
     runtimeOnly 'com.mysql:mysql-connector-j:9.1.0'
 
-    compileOnly 'jakarta.servlet:jakarta.servlet-api:6.0.0'
+    // JSTL 3.0 para Jakarta EE 10 / Tomcat 10.1 (empacotado no WAR)
+    implementation 'jakarta.servlet.jsp.jstl:jakarta.servlet.jsp.jstl-api:3.0.0'
+    implementation 'org.glassfish.web:jakarta.servlet.jsp.jstl:3.0.1'
 
+    // Fornecidos pelo Tomcat 10.1 (não entram no WAR para evitar conflito)
+    compileOnly 'jakarta.servlet:jakarta.servlet-api:6.0.0'
+    compileOnly 'jakarta.servlet.jsp:jakarta.servlet.jsp-api:3.1.1'
+
+    // Testes unitários
     testImplementation platform('org.junit:junit-bom:5.11.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 sourceSets {
@@ -50,4 +59,8 @@ tasks.named('test') {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+war {
+    archiveFileName = 'sgha.war'
 }

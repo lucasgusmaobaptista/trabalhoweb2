@@ -15,47 +15,140 @@ public class SolicitacaoDAO extends DAOGenerico<Solicitacao> {
         super(Solicitacao.class);
     }
 
+    public Solicitacao buscarDetalhadaPorId(Long id) {
+        return emAberto(em -> {
+            List<Solicitacao> lista = em.createQuery(
+                    "SELECT DISTINCT s FROM Solicitacao s "
+                            + "JOIN FETCH s.discente "
+                            + "LEFT JOIN FETCH s.pareceres "
+                            + "WHERE s.id = :id",
+                    Solicitacao.class)
+                    .setParameter("id", id)
+                    .getResultList();
+            if (lista.isEmpty()) {
+                return null;
+            }
+            Solicitacao s = lista.get(0);
+            // Inicializa a lista de histórico enquanto a sessão JPA ainda está aberta
+            s.getHistorico().size();
+            return s;
+        });
+    }
+
     public List<Solicitacao> listarPorMatriculaDiscente(String matricula) {
-        return emAberto(em -> em.createQuery(
-                "SELECT solicitacao FROM Solicitacao solicitacao "
-                        + "JOIN FETCH solicitacao.discente discente "
-                        + "WHERE discente.matricula = :matricula "
-                        + "ORDER BY solicitacao.dataCriacao DESC",
-                Solicitacao.class)
-                .setParameter("matricula", matricula)
-                .getResultList());
+        return emAberto(em -> {
+            List<Solicitacao> lista = em.createQuery(
+                    "SELECT DISTINCT s FROM Solicitacao s "
+                            + "JOIN FETCH s.discente d "
+                            + "LEFT JOIN FETCH s.pareceres "
+                            + "WHERE d.matricula = :matricula "
+                            + "ORDER BY s.dataCriacao DESC",
+                    Solicitacao.class)
+                    .setParameter("matricula", matricula)
+                    .getResultList();
+            lista.forEach(s -> s.getHistorico().size());
+            return lista;
+        });
     }
 
     public List<Solicitacao> listarTodasComDiscente() {
-        return emAberto(em -> em.createQuery(
-                "SELECT solicitacao FROM Solicitacao solicitacao "
-                        + "JOIN FETCH solicitacao.discente "
-                        + "ORDER BY solicitacao.dataCriacao DESC",
-                Solicitacao.class)
-                .getResultList());
+        return emAberto(em -> {
+            List<Solicitacao> lista = em.createQuery(
+                    "SELECT DISTINCT s FROM Solicitacao s "
+                            + "JOIN FETCH s.discente "
+                            + "LEFT JOIN FETCH s.pareceres "
+                            + "ORDER BY s.dataCriacao DESC",
+                    Solicitacao.class)
+                    .getResultList();
+            lista.forEach(s -> s.getHistorico().size());
+            return lista;
+        });
+    }
+
+    public List<Solicitacao> pesquisarPorNomeOuMatricula(String termo) {
+        if (termo == null || termo.isBlank()) {
+            return listarTodasComDiscente();
+        }
+        String filtro = "%" + termo.trim().toLowerCase() + "%";
+        return emAberto(em -> {
+            List<Solicitacao> lista = em.createQuery(
+                    "SELECT DISTINCT s FROM Solicitacao s "
+                            + "JOIN FETCH s.discente d "
+                            + "LEFT JOIN FETCH s.pareceres "
+                            + "WHERE LOWER(d.nomeCompleto) LIKE :filtro "
+                            + "OR LOWER(d.matricula) LIKE :filtro "
+                            + "ORDER BY s.dataCriacao DESC",
+                    Solicitacao.class)
+                    .setParameter("filtro", filtro)
+                    .getResultList();
+            lista.forEach(s -> s.getHistorico().size());
+            return lista;
+        });
     }
 
     public List<Solicitacao> listarFilaDaComissao(ComissaoDestino comissao) {
-        return emAberto(em -> em.createQuery(
-                "SELECT solicitacao FROM Solicitacao solicitacao "
-                        + "JOIN FETCH solicitacao.discente "
-                        + "WHERE solicitacao.comissaoDestino = :comissao "
-                        + "AND solicitacao.status IN :status "
-                        + "ORDER BY solicitacao.dataCriacao ASC",
-                Solicitacao.class)
-                .setParameter("comissao", comissao)
-                .setParameter("status", List.of(StatusSolicitacao.ENVIADA, StatusSolicitacao.RECURSO))
-                .getResultList());
+        return emAberto(em -> {
+            List<Solicitacao> lista = em.createQuery(
+                    "SELECT DISTINCT s FROM Solicitacao s "
+                            + "JOIN FETCH s.discente "
+                            + "LEFT JOIN FETCH s.pareceres "
+                            + "WHERE s.comissaoDestino = :comissao "
+                            + "AND s.status IN :status "
+                            + "ORDER BY s.dataCriacao ASC",
+                    Solicitacao.class)
+                    .setParameter("comissao", comissao)
+                    .setParameter("status", List.of(StatusSolicitacao.ENVIADA, StatusSolicitacao.RECURSO))
+                    .getResultList();
+            lista.forEach(s -> s.getHistorico().size());
+            return lista;
+        });
     }
 
     public List<Solicitacao> listarRecursosColegiados() {
-        return emAberto(em -> em.createQuery(
-                "SELECT solicitacao FROM Solicitacao solicitacao "
-                        + "JOIN FETCH solicitacao.discente "
-                        + "WHERE solicitacao.status = :status ORDER BY solicitacao.dataCriacao ASC",
-                Solicitacao.class)
-                .setParameter("status", StatusSolicitacao.RECURSO_COLEGIADO)
-                .getResultList());
+        return emAberto(em -> {
+            List<Solicitacao> lista = em.createQuery(
+                    "SELECT DISTINCT s FROM Solicitacao s "
+                            + "JOIN FETCH s.discente "
+                            + "LEFT JOIN FETCH s.pareceres "
+                            + "WHERE s.status = :status "
+                            + "ORDER BY s.dataCriacao ASC",
+                    Solicitacao.class)
+                    .setParameter("status", StatusSolicitacao.RECURSO_COLEGIADO)
+                    .getResultList();
+            lista.forEach(s -> s.getHistorico().size());
+            return lista;
+        });
+    }
+
+    public List<Solicitacao> listarCanceladas() {
+        return emAberto(em -> {
+            List<Solicitacao> lista = em.createQuery(
+                    "SELECT DISTINCT s FROM Solicitacao s "
+                            + "JOIN FETCH s.discente "
+                            + "LEFT JOIN FETCH s.pareceres "
+                            + "WHERE s.status = :status "
+                            + "ORDER BY s.dataCriacao DESC",
+                    Solicitacao.class)
+                    .setParameter("status", StatusSolicitacao.CANCELADA)
+                    .getResultList();
+            lista.forEach(s -> s.getHistorico().size());
+            return lista;
+        });
+    }
+
+    /** Cria no status CRIADA (rascunho editável/excluível apenas pelo discente). */
+    public Long criarRascunho(Long discenteId, String titulo, String caminhoComprovante,
+            ComissaoDestino comissao, int horas, String observacao) {
+        return emTransacional(em -> {
+            Discente discente = em.find(Discente.class, discenteId);
+            if (discente == null) {
+                throw new IllegalArgumentException("Discente não encontrado: " + discenteId);
+            }
+            Solicitacao solicitacao = discente.criarSolicitacao(
+                    titulo, caminhoComprovante, comissao, horas, observacao);
+            em.persist(solicitacao);
+            return solicitacao.getId();
+        });
     }
 
     public Long criarEEnviar(Long discenteId, String titulo, String caminhoComprovante,

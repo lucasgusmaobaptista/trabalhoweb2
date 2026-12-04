@@ -2,13 +2,18 @@ package br.ufrrj.sgha.web;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import br.ufrrj.sgha.dao.MandatoDAO;
 import br.ufrrj.sgha.dao.SolicitacaoDAO;
 import br.ufrrj.sgha.model.Mandato;
 import br.ufrrj.sgha.model.Solicitacao;
 import br.ufrrj.sgha.model.enums.PerfilFuncional;
+import br.ufrrj.sgha.model.enums.StatusSolicitacao;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,7 +27,8 @@ public class PainelComissaoServlet extends HttpServlet {
     private final SolicitacaoDAO solicitacaoDAO = new SolicitacaoDAO();
 
     @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
         Long mandatoId = WebSupport.sessionId(request, "mandatoId");
         if (mandatoId == null) {
             response.sendRedirect(request.getContextPath() + "/comissao/login");
@@ -36,48 +42,40 @@ public class PainelComissaoServlet extends HttpServlet {
         }
 
         PerfilFuncional perfil = mandato.getPerfil();
-        List<Solicitacao> solicitacoes;
-        if (perfil.podeConsultarTudo()) {
-            solicitacoes = solicitacaoDAO.listarTodasComDiscente();
-        } else {
-            solicitacoes = solicitacaoDAO.listarFilaDaComissao(perfil.getComissaoAtendida());
-        }
-        String nome = (String) request.getSession(false).getAttribute("servidorNome");
-        StringBuilder body = new StringBuilder("<p>Olá, ")
-                .append(WebSupport.escape(nome)).append(" — ")
-                .append(WebSupport.escape(perfil.getDescricao())).append(".</p>");
-        if (solicitacoes.isEmpty()) {
-            body.append("<p>Nenhuma solicitação na fila.</p>");
-        }
-        for (Solicitacao solicitacao : solicitacoes) {
-            body.append("<article><h3>").append(WebSupport.escape(solicitacao.getTituloDocumento()))
-                    .append("</h3><p>Discente: ")
-                    .append(WebSupport.escape(solicitacao.getDiscente().getNomeCompleto()))
-                    .append(" (").append(WebSupport.escape(solicitacao.getDiscente().getMatricula()))
-                    .append(") | Status: ").append(solicitacao.getStatus().getDescricao())
-                    .append(" | Comissão: ").append(solicitacao.getComissaoDestino().getDescricao())
-                    .append(" | Horas solicitadas: ").append(solicitacao.getHorasPretendidas())
-                    .append("</p>");
-            if (perfil.podeAvaliar(solicitacao.getComissaoDestino())
-                    && solicitacao.getStatus().emAnalise()) {
-                appendParecerForm(body, request, solicitacao);
-            }
-            body.append("</article>");
-        }
-        WebSupport.page(request, response, "Painel da comissão", body.toString());
-    }
+        String busca = request.getParameter("busca");
 
-    private void appendParecerForm(StringBuilder body, HttpServletRequest request, Solicitacao solicitacao) {
-        body.append("<form method=\"post\" action=\"")
-                .append(WebSupport.escape(request.getContextPath()))
-                .append("/comissao/parecer\"><input type=\"hidden\" name=\"solicitacaoId\" value=\"")
-                .append(solicitacao.getId()).append("\"><label>Horas aprovadas")
-                .append("<input type=\"number\" name=\"horasAprovadas\" min=\"0\" max=\"")
-                .append(solicitacao.getHorasPretendidas()).append("\" required></label>")
-                .append("<label>Observação para o discente<textarea name=\"observacaoPublica\" "
-                        + "maxlength=\"2000\"></textarea></label>")
-                .append("<label>Observação administrativa<textarea name=\"observacaoAdministrativa\" "
-                        + "maxlength=\"2000\"></textarea></label>")
-                .append("<button type=\"submit\">Registrar parecer</button></form>");
+        List<Solicitacao> todasDoSistema = solicitacaoDAO.listarTodasComDiscente();
+        List<Solicitacao> solicitacoesExibidas;
+
+        if (perfil == PerfilFuncional.SECRETARIO) {
+            solicitacoesExibidas = solicitacaoDAO.pesquisarPorNomeOuMatricula(busca);
+        } else if (perfil == PerfilFuncional.COORDENADOR) {
+            solicitacoesExibidas = todasDoSistema;
+        } else {
+            solicitacoesExibidas = solicitacaoDAO.listarFilaDaComissao(perfil.getComissaoAtendida());
+        }
+
+        // Mapa de duplicidades cruzadas: para cada solicitação exibida, lista outras do mesmo aluno (em qualquer comissão)
+        Map<Long, List<Solicitacao>> duplicidadesPorSolicitacao = new HashMap<>();
+        for (Solicitacao atual : solicitacoesExibidas) {
+            List<Solicitacao> semelhantes = new ArrayList<>();
+            for (Solicitacao candidata : todasDoSistema) {
+                if (!candidata.getId().equals(atual.getId())
+                        && candidata.getStatus() != StatusSolicitacao.CRIADA
+                        && atual.parecePossivelDuplicidadeDe(candidata)) {
+                    semelhantes.add(candidata);
+                }
+            }
+            if (!semelhantes.isEmpty()) {
+                duplicidadesPorSolicitacao.put(atual.getId(), semelhantes);
+            }
+        }
+
+        request.setAttribute("mandato", mandato);
+        request.setAttribute("perfil", perfil);
+        request.setAttribute("solicitacoes", solicitacoesExibidas);
+        request.setAttribute("duplicidadesMap", duplicidadesPorSolicitacao);
+        request.setAttribute("termoBusca", busca);
+        WebSupport.render(request, response, "painel_comissao.jsp");
     }
 }

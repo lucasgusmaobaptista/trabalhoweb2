@@ -321,7 +321,7 @@ public class Solicitacao {
     }
 
     private void exigirDono(Discente autor) {
-        if (autor == null || !autor.equals(discente)) {
+        if (discente == null || this.discente == null || !java.util.Objects.equals(this.discente.getId(), discente.getId())) {
             throw new OperacaoInvalidaException("Apenas o discente dono da solicitação pode executar esta operação.");
         }
     }

@@ -5,6 +5,7 @@ import java.io.IOException;
 import br.ufrrj.sgha.dao.DiscenteDAO;
 import br.ufrrj.sgha.model.Discente;
 import br.ufrrj.sgha.model.excecao.OperacaoInvalidaException;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,21 +18,18 @@ public class IdentificacaoDiscenteServlet extends HttpServlet {
     private final DiscenteDAO discenteDAO = new DiscenteDAO();
 
     @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
         if (WebSupport.sessionId(request, "discenteId") != null) {
             response.sendRedirect(request.getContextPath() + "/discente/solicitacoes");
             return;
         }
-        String body = "<p>Informe sua matrícula. No primeiro acesso, também será solicitado seu nome.</p>"
-                + "<form method=\"post\"><label>Nome completo"
-                + "<input name=\"nome\" maxlength=\"160\" autocomplete=\"name\"></label>"
-                + "<label>Matrícula<input name=\"matricula\" maxlength=\"30\" required></label>"
-                + "<button type=\"submit\">Continuar</button></form>";
-        WebSupport.page(request, response, "Identificação do discente", body);
+        WebSupport.render(request, response, "identificacao_discente.jsp");
     }
 
     @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
         String matricula = request.getParameter("matricula");
         String nome = request.getParameter("nome");
@@ -45,7 +43,7 @@ public class IdentificacaoDiscenteServlet extends HttpServlet {
             if (discente == null) {
                 if (nome == null || nome.isBlank()) {
                     WebSupport.error(request, response, HttpServletResponse.SC_BAD_REQUEST,
-                            "No primeiro acesso, informe também seu nome completo.");
+                            "Matrícula ainda não cadastrada. No primeiro acesso, informe também seu nome completo.");
                     return;
                 }
                 discente = discenteDAO.salvar(new Discente(nome, matricula));
